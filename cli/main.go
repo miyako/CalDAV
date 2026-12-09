@@ -11,7 +11,7 @@ import (
 	"unicode/utf8"
 )
 
-const version = "0.1.2"
+const version = "0.1.3"
 
 const (
 	maxRequest     = 2 << 20
