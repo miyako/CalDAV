@@ -222,13 +222,13 @@ class WindowsSigningTests(unittest.TestCase):
         with patch("build_provenance.commit", return_value=None), patch.dict(
                 "os.environ", {"GITHUB_REPOSITORY": "owner/example-component"}):
             report = windows_signing.unsigned_input(self.root)
-        self.assertEqual(report["binary_sha256"], sha256(
-            self.root / "build" / "windows-x64" / (self.config["cli"] + ".exe")))
-        manifest = self.root / "build" / "windows-x64" / "build-manifest.json"
-        content = json.loads(manifest.read_text())
-        manifest.write_text(json.dumps({**content, "execution": "not_run"}))
-        with self.assertRaisesRegex(ValueError, "execution"):
-            windows_signing.unsigned_input(self.root)
+            self.assertEqual(report["binary_sha256"], sha256(
+                self.root / "build" / "windows-x64" / (self.config["cli"] + ".exe")))
+            manifest = self.root / "build" / "windows-x64" / "build-manifest.json"
+            content = json.loads(manifest.read_text())
+            manifest.write_text(json.dumps({**content, "execution": "not_run"}))
+            with self.assertRaisesRegex(ValueError, "execution"):
+                windows_signing.unsigned_input(self.root)
 
     def test_verify_signed_windows_artifact_module_binds_run_and_bytes(self):
         import verify_signed_windows_artifact as module
