@@ -10,6 +10,7 @@ from ci_config import ROOT, TARGETS, load_config
 from release_ref import create_tag as create_release_tag, verify as verify_tag
 from sign_release import release_policy, submission_uuid
 from test_4d import _read_json, validate_status
+import windows_signing
 
 
 def verify_signing_proof(root, config, revision, compile_input, unsigned_hash, assets):
@@ -92,12 +93,25 @@ def verify_assets(root, repository, tag, revision, apple_signing=False):
                    for field in ("input_sha256", "output_sha256"))):
         raise ValueError("both compiler targets and input/output provenance are required")
     source = source_digest(root)
+    windows_manifest = None
     for target in TARGETS:
         manifest = passed("cli_test_" + target)
         if (not isinstance(manifest, dict) or manifest.get("target") != target
                 or manifest.get("execution") != "passed" or manifest.get("commit") != revision
                 or manifest.get("source_sha256") != source):
             raise ValueError("native build evidence does not match the release source: " + target)
+        if target == "windows-x64":
+            windows_manifest = manifest
+    windows = steps.get("windows_signing")
+    if isinstance(windows, dict) and windows.get("status") == "passed":
+        details = windows.get("details")
+        if not isinstance(details, dict) or not isinstance(details.get("evidence"), dict):
+            raise ValueError("windows signing acceptance details are incomplete")
+        windows_evidence = details["evidence"]
+    elif isinstance(windows, dict) and windows.get("status") == "not_run":
+        windows_evidence = None
+    else:
+        raise ValueError("windows signing acceptance step is missing or invalid")
     name = config["repository"]
     expected = ["dist/" + name + ".zip"]
     if apple_signing:
@@ -133,24 +147,36 @@ def verify_assets(root, repository, tag, revision, apple_signing=False):
             root, config, revision, compiled["input_sha256"], unsigned["sha256"], assets)
         if passed("signing_proof") != proof:
             raise ValueError("accepted signing proof differs from the downloaded proof")
+    if windows_evidence is not None:
+        windows_signing.verify_packaged_zip(paths[0], config, windows_evidence,
+                                            unsigned_manifest=windows_manifest)
+    else:
+        windows_signing.verify_unsigned_zip(paths[0], config, windows_manifest)
     if {path.name for path in evidence.parent.iterdir()} != {
             path.name for path in (*paths, evidence)}:
         raise ValueError("release artifact directory contains unvalidated assets")
     return [*paths, evidence]
 
 
-def publish(root, repository, tag, revision, apple_signing=False, *, create_tag=False):
+def publish(root, repository, tag, revision, apple_signing=False, *, create_tag=False,
+            windows_signing=False):
     assets = verify_assets(root, repository, tag, revision, apple_signing)
     if create_tag:
         create_release_tag(root, repository, tag, revision)
     else:
         verify_tag(root, tag, revision)
+    windows_note = (
+        "The Windows x64 CLI is Authenticode-signed through the central Trusted "
+        "Signing service; its evidence file inside the component binds the exact bytes. "
+        if windows_signing else
+        "The Windows x64 CLI is an unsigned build; no Windows signing evidence is embedded. ")
     notes = (
         "Compiled component with universal macOS and x64 Windows CLI resources. "
         "Class/method source is excluded; the exact final ZIP passed compiled-host acceptance. "
         + ("macOS CLI and native libraries are Developer ID signed; the DMG is notarized and stapled. "
            "The dependency-manager ZIP was repacked from that final mounted DMG. "
            if apple_signing else "Unsigned release; no Apple credentials were used. ")
+        + windows_note
         + "Adjacent acceptance evidence binds the assets, source revision, native manifests and host reports. "
         "Native Intel/Windows 4D and installed-release download checks remain separate observations.")
     subprocess.run(["gh", "release", "create", tag, *(str(path) for path in assets),
@@ -165,6 +191,8 @@ def main():
     parser.add_argument("--tag", required=True)
     parser.add_argument("--sha", required=True)
     parser.add_argument("--require-apple-signing", action="store_true")
+    parser.add_argument("--require-windows-signing", action="store_true",
+                        help="require accepted central Windows Authenticode evidence in the ZIP")
     parser.add_argument("--publish", action="store_true",
                         help="publish verified assets; default only verifies without creating tags/releases")
     parser.add_argument("--create-tag", action="store_true",
@@ -175,7 +203,7 @@ def main():
             raise ValueError("--create-tag requires --publish")
         if args.publish:
             publish(args.root, args.repository, args.tag, args.sha, args.require_apple_signing,
-                    create_tag=args.create_tag)
+                    create_tag=args.create_tag, windows_signing=args.require_windows_signing)
         else:
             for asset in verify_assets(args.root, args.repository, args.tag, args.sha,
                                        args.require_apple_signing):

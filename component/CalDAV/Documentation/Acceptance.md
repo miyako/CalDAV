@@ -16,6 +16,7 @@ Revision: `1284802e7ea6206fc4f037a4339bc1946cdcf872`, version `0.1.0`.
 | Source 4D host, compiler and exact unpacked compiled ZIP host | passed, macOS arm64, tool4d 20.7 build 20.101905 |
 | Native Intel 4D host | not_run |
 | Native Windows 4D host | not_run |
+| Windows Authenticode signing | not_run for this revision; the central Trusted Signing service must first enroll this repository in `policy/signing-policy.json`. Publish now uploads the exact tested `caldav.exe` to `miyako/4d-windows-signing`, verifies the returned evidence offline, stages the signed exe plus `caldav.exe.signing-evidence.json` before compilation and rejects any release ZIP whose packaged exe or evidence differs from the accepted central bytes. Run the manual **Windows signing canary** workflow (`windows-signing.yml`) to verify the enrollment end-to-end before relying on it. |
 
 Hosted runs: [exact-head push](https://github.com/miyako/CalDAV/actions/runs/42122418748)
 and [PR test merge](https://github.com/miyako/CalDAV/actions/runs/42122467189).

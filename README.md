@@ -165,15 +165,32 @@ The actual compiled macOS arm64 4D facade also passed live discovery/query.
 See [dated acceptance evidence and remaining limits](component/CalDAV/Documentation/Acceptance.md).
 Synthetic loopback server tests never write to personal calendars.
 
-Exactly two workflows are retained: **CI** validates selected-language native
-artifacts; optional hosted 4D inspection (`FOURD_ENABLED=true`) retains compiled
-ZIP/evidence without publication. **Publish** is manual, main-only, accepts
-patch/minor/major, commits synchronized versions and accepts the exact revision
-before creating its tag/release. Do not dispatch it without further approval.
-Unsigned is default for unlisted versions; [release-policy.json](release-policy.json) requires
-Apple signing/notarization for the initial published `0.1.2` release through the
-existing isolated Apple signing/notarized-DMG path, followed by final-ZIP host
-retesting. No signing credentials are needed for local unsigned acceptance.
+Exactly two release workflows are retained: **CI** validates selected-language
+native artifacts; optional hosted 4D inspection (`FOURD_ENABLED=true`) retains
+compiled ZIP/evidence without publication. **Publish** is manual, main-only,
+accepts patch/minor/major, commits synchronized versions and accepts the exact
+revision before creating its tag/release. Do not dispatch it without further
+approval. Unsigned is default for unlisted versions; [release-policy.json](release-policy.json)
+requires Apple signing/notarization for the initial published `0.1.2` release
+through the existing isolated Apple signing/notarized-DMG path, followed by
+final-ZIP host retesting. No signing credentials are needed for local unsigned
+acceptance.
+
+Windows x64 release builds are additionally Authenticode-signed through the
+central Trusted Signing service `miyako/4d-windows-signing` (reusable workflow
+pinned by SHA): Publish uploads the exact tested unsigned `caldav.exe`, the
+service returns `evidence.json` plus original/signed copies, the caller verifies
+run metadata, digests and bytes offline, stages the signed exe and
+`caldav.exe.signing-evidence.json` into the component before compilation, and
+publication rejects any ZIP whose packaged exe or evidence differs from the
+accepted central bytes. Nothing is signed locally and the service enforces the
+pinned publisher profile (株式会社フォーディー・ジャパン, profile EKU and signer/
+timestamp roots pinned in `scripts/windows_signing.py`). The service must first
+enroll this repository in its `policy/signing-policy.json`; until then every
+Windows signing call fails closed and the release ships without Windows
+signing evidence rather than pretending it was signed. The manual **Windows
+signing canary** workflow (`.github/workflows/windows-signing.yml`) verifies the
+enrollment end-to-end before Publish relies on it.
 
 ## Licenses
 

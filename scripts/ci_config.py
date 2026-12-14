@@ -87,8 +87,9 @@ def matrix(config):
     ]}
 
 
-def assemble(root=ROOT):
+def assemble(root=ROOT, windows_signed=None):
     from build_provenance import verify
+    import windows_signing
     root = Path(root)
     config = load_config(root, initialized=True, repository=os.environ.get("GITHUB_REPOSITORY"))
     destination = root / "component" / config["repository"] / "Resources" / "bin"
@@ -107,8 +108,13 @@ def assemble(root=ROOT):
     subprocess.run(["lipo", "-create", str(inputs[0]), str(inputs[1]), "-output", str(mac)], check=True)
     subprocess.run(["lipo", str(mac), "-verify_arch", "x86_64", "arm64"], check=True)
     mac.chmod(0o755)
-    shutil.copyfile(inputs[2], windows)
-    windows.chmod(0o755)
+    if windows_signed is None:
+        windows_signing.reject_stale_evidence(
+            config, root / "component" / config["repository"])
+        shutil.copyfile(inputs[2], windows)
+        windows.chmod(0o755)
+        return destination
+    windows_signing.stage_signed_windows(root, windows_signed, config)
     return destination
 
 

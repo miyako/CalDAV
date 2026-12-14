@@ -93,8 +93,54 @@ jobs:
       source_sha: ${{ needs.version.outputs.source_sha }}
       release_call: true
 
-  compile:
+  windows-sign-input:
+    name: Stage the exact tested unsigned Windows CLI
     needs: [version, native]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+      artifact-digest: ${{ steps.unsigned.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ needs.version.outputs.source_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: cli-windows-x64
+          path: build/windows-x64
+      - name: Bind the tested Windows build to this exact release revision
+        run: python scripts/windows_signing.py unsigned-input --root .
+      - name: Upload the exact tested unsigned executable
+        id: unsigned
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-unsigned-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/windows-x64/caldav.exe
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  windows-sign:
+    name: Sign through the central service
+    needs: windows-sign-input
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: miyako/4d-windows-signing/.github/workflows/sign-windows.yml@64b109de5473650452815bffe045dc2006abfaf4
+    with:
+      unsigned-artifact-id: ${{ needs.windows-sign-input.outputs.artifact-id }}
+      unsigned-artifact-digest: ${{ needs.windows-sign-input.outputs.artifact-digest }}
+
+  compile:
+    needs: [version, native, windows-sign-input, windows-sign]
     runs-on: macos-15
     env:
       FOURD_ENABLED: ${{ vars.FOURD_ENABLED }}
@@ -122,13 +168,28 @@ jobs:
         with:
           name: cli-windows-x64
           path: build/windows-x64
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.windows-sign.outputs.signed-artifact-id }}
+          path: artifacts/windows-signed
+          merge-multiple: true
+      - name: Verify the central signed artifact against this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CALLER_WORKFLOW_REF: ${{ github.workflow_ref }}
+          SIGNED_ARTIFACT_ID: ${{ needs.windows-sign.outputs.signed-artifact-id }}
+          SIGNED_ARTIFACT_DIGEST: ${{ needs.windows-sign.outputs.signed-artifact-digest }}
+          UNSIGNED_ARTIFACT_ID: ${{ needs.windows-sign-input.outputs.artifact-id }}
+          UNSIGNED_ARTIFACT_DIGEST: ${{ needs.windows-sign-input.outputs.artifact-digest }}
+        run: python scripts/verify_signed_windows_artifact.py artifacts/windows-signed
       - name: Download SHA-256-verified tool4D
         run: python scripts/ci_config.py download-tool4d
-      - name: Build and accept unsigned component without Apple secrets
+      - name: Build and accept the component without Apple secrets
         if: needs.version.outputs.apple_signing == 'false'
         run: >-
           python scripts/accept_hosted.py --repository "$GITHUB_REPOSITORY"
           --tool4d .tools/tool4d.app/Contents/MacOS/tool4d --tag "$RELEASE_TAG"
+          --windows-signing artifacts/windows-signed
       - name: Sign, notarize, staple and accept the exact final ZIP
         if: needs.version.outputs.apple_signing == 'true'
         env:
@@ -142,6 +203,7 @@ jobs:
         run: >-
           python scripts/accept_hosted.py --repository "$GITHUB_REPOSITORY"
           --tool4d .tools/tool4d.app/Contents/MacOS/tool4d --tag "$RELEASE_TAG"
+          --windows-signing artifacts/windows-signed
           --require-apple-signing
       - uses: actions/upload-artifact@v4
         with:
@@ -196,4 +258,4 @@ jobs:
           signing=()
           if [ "$APPLE_SIGNING" = "true" ]; then signing+=(--require-apple-signing); fi
           python scripts/release_assets.py --repository "$GH_REPO" --tag "$RELEASE_TAG" \
-            --sha "$RELEASE_SHA" "${signing[@]}" --create-tag --publish
+            --sha "$RELEASE_SHA" --require-windows-signing "${signing[@]}" --create-tag --publish

@@ -16,7 +16,8 @@ from release_assets import verify_signing_proof
 from test_4d import test_4d
 
 
-def accept(root, repository, tool4d, tag=None, require_apple_signing=False):
+def accept(root, repository, tool4d, tag=None, require_apple_signing=False,
+           windows_signing=None):
     root = Path(root).resolve()
     output = root / "build/hosted-acceptance.json"
     if any(path.is_symlink() for path in (output, *output.parents)):
@@ -30,7 +31,7 @@ def accept(root, repository, tool4d, tag=None, require_apple_signing=False):
         "steps": {name: {"status": "not_run", "reason": "not exercised"} for name in (
             *("cli_test_" + target for target in TARGETS), "assembly", "source_host",
             "compile", "package", "unsigned_compiled_host", "compiled_host", "native_intel_4d", "windows_4d",
-            "signing", "signing_proof", "release_download")},
+            "windows_signing", "signing", "signing_proof", "release_download")},
     }
 
     def save():
@@ -64,7 +65,12 @@ def accept(root, repository, tool4d, tag=None, require_apple_signing=False):
             if manifest.get("execution") != "passed":
                 raise ValueError("hosted acceptance requires native CLI execution: " + target)
             report["steps"]["cli_test_" + target] = {"status": "passed", "details": manifest}
-        step("assembly", lambda: assemble(root))
+        step("assembly", lambda: assemble(root, windows_signed=windows_signing))
+        if windows_signing is not None:
+            def stage_windows():
+                from windows_signing import stage_signed_windows
+                return stage_signed_windows(root, windows_signing, config)
+            step("windows_signing", stage_windows)
         source = step("source_host", lambda: test_4d(root, tool))
         (output.parent / "source-host-status.json").write_text(json.dumps(source, indent=2) + "\n")
         step("compile", lambda: compile_component(root, tool))
@@ -137,9 +143,12 @@ def main():
     parser.add_argument("--tag", help="explicit version tag; no tag is created or published")
     parser.add_argument("--require-apple-signing", action="store_true",
                         help="require the Apple signing helper before exact final ZIP host acceptance")
+    parser.add_argument("--windows-signing", type=Path, default=None,
+                        help="verified central Windows signing artifact directory to stage")
     args = parser.parse_args()
     try:
-        report = accept(args.root, args.repository, args.tool4d, args.tag, args.require_apple_signing)
+        report = accept(args.root, args.repository, args.tool4d, args.tag,
+                        args.require_apple_signing, args.windows_signing)
     except (ValueError, OSError, KeyError, TypeError, subprocess.SubprocessError) as error:
         parser.exit(2, f"hosted acceptance failed (see build/hosted-acceptance.json): {error}\n")
     print(json.dumps({"artifact": report["artifact"], "finished": report["finished"],

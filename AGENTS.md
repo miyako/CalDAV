@@ -755,10 +755,34 @@ binds all final asset hashes, refusing changes during host testing. Stable
 outputs are `dist/<repository>.zip`, `.dmg`, `-signing.json` and
 `.acceptance.json`; the latter contains distinct source/compiler/unsigned-host/
 signing/final-host evidence. Signing timestamps and notarization are not
-bit-for-bit reproducibility promises. Windows Authenticode is not implemented.
+bit-for-bit reproducibility promises.
 Never claim a template fixture was Apple-signed using another destination's
 credentials or that a successful CLI/notary check proves native Intel/Windows
 4D loading or Dependency manager installation.
+
+Windows x64 Authenticode is bound through the **central signing service**
+`miyako/4d-windows-signing` (reusable workflow `.github/workflows/sign-windows.yml`
+pinned `64b109de5473650452815bffe045dc2006abfaf4`), which enforces an Azure
+Trusted Signing policy (publisher subject `CN=株式会社フォーディー・ジャパン, …`,
+profile EKU `1.3.6.1.4.1.311.97.463203905.194164305.189419576.777365369`, pinned
+signer/timestamp root SHA-256). Nothing signs locally: the Publish workflow's
+`windows-sign-input` job uploads the exact tested `build/windows-x64/<cli>.exe`
+(no build manifest, stored, `compression-level: 0`, one-day retention) after
+`scripts/windows_signing.py unsigned-input` re-verified its manifest against the
+release SHA; the service returns `evidence.json` plus `original/` and `signed/`
+copies; `scripts/verify_signed_windows_artifact.py` binds caller run metadata,
+artifact IDs/digests, evidence and bytes offline; `stage_signed_windows` replaces
+the component exe and stages `Resources/bin/Windows/<cli>.exe.signing-evidence.json`
+before compilation (the input digest then covers the signed bytes). Publication
+verifies the packaged ZIP with `--require-windows-signing`: packaged exe and
+evidence bytes must equal the accepted central bytes, and unsigned assembly fails
+closed on stale evidence. Release evidence uses the Publish caller ref; canary
+evidence cannot publish. The service must first enroll this repository in
+`policy/signing-policy.json`; until enrollment every Windows signing call fails
+closed (reported `not_run`, never a silent downgrade). The manual **Windows
+signing canary** workflow (`windows-signing.yml`) verifies the enrollment
+end-to-end before Publish relies on it: build on Windows, sign through the
+service, verify the returned artifact offline.
 The signing implementation and its mocked-tool tests originate from
 [miyako/UuidTest 7e0cfab](https://github.com/miyako/UuidTest/tree/7e0cfab983a582994e12c79c09aa47a205ea4bfc)
 after its [actual release run](https://github.com/miyako/UuidTest/actions/runs/41270374443)
