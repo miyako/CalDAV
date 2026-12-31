@@ -17,6 +17,7 @@ import urllib.request
 import zipfile
 import xml.etree.ElementTree as ET
 from initialize import validate as validate_initialization
+import plistlib
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -74,6 +75,15 @@ def load_config(root=ROOT, *, initialized=False, repository=None, tag=None):
             raise ValueError("actual repository does not match template.json")
     if tag is not None and tag != config["version"]:
         raise ValueError("release tag must equal template.json version without a prefix")
+    info_path = Path(root) / "Info.plist"
+    if info_path.is_file():
+        with info_path.open("rb") as stream:
+            info = plistlib.load(stream)
+        info_version = info.get("CFBundleShortVersionString")
+        if info_version != config["version"]:
+            raise ValueError("Info.plist version must match template.json version")
+        config["version"] = info_version
+
     return config
 
 

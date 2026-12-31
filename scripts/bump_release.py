@@ -15,6 +15,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import plistlib
 
 from ci_config import ROOT, load_config
 from initialize import github_repository
@@ -111,6 +112,17 @@ def plan(root, version, repository=None):
 
     for relative in ("template.json", "package.json"):
         metadata(relative)
+
+    info_path = root / "Info.plist"
+    if info_path.exists():
+        before_info = info_path.read_text(encoding="utf-8")
+        info = plistlib.loads(before_info.encode("utf-8"))
+        if info.get("CFBundleShortVersionString") != old:
+            raise ValueError("inconsistent component version in Info.plist")
+        info["CFBundleShortVersionString"] = version
+        info["CFBundleVersion"] = version
+        save("Info.plist", before_info,
+             plistlib.dumps(info, fmt=plistlib.FMT_XML, sort_keys=False).decode("utf-8"))
 
     # These are protocol examples, not arbitrary SemVer mentions in prose, URLs,
     # dependency manifests, compiler pins, or historical release instructions.
@@ -256,13 +268,16 @@ def next_version(root, mode, repository=None, *, tags=None):
     if not isinstance(tags, (list, tuple)) or not all(isinstance(tag, str) for tag in tags):
         raise ValueError("tags must be a list of tag names")
     releases = [stable(tag) for tag in tags if re.fullmatch(STABLE, tag)]
-    base = max(releases) if releases else stable(config["version"])
+    base = (stable(config["version"]) if (Path(root) / "Info.plist").is_file()
+            else (max(releases) if releases else stable(config["version"])))
     major, minor, patch = base
     value = {"patch": (major, minor, patch + 1), "minor": (major, minor + 1, 0),
              "major": (major + 1, 0, 0)}[mode]
     if stable(config["version"]) > value:
         raise ValueError("configured version is ahead of the next stable release; refusing a downgrade")
     version = ".".join(map(str, value))
+    if not version.startswith("21."):
+        raise ValueError("component releases must remain on major 21")
     return {"version": version, "tag": version}
 
 
