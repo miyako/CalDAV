@@ -294,7 +294,7 @@ class WindowsSigningTests(unittest.TestCase):
             release_caller=True)
         self.assertIn("evidence", result["evidence"])
         with zipfile.ZipFile(archive) as packed:
-            self.assertIn("example-component.4dbase/Resources/bin/Windows/"
+            self.assertIn("example-component.4dbase/Contents/Resources/bin/Windows/"
                           + self.config["cli"] + ".exe.signing-evidence.json", packed.namelist())
 
     def test_acceptance_without_windows_signing_marks_the_step_not_run(self):

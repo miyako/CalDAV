@@ -27,6 +27,14 @@ class BumpReleaseTests(unittest.TestCase):
             destination = self.root / name
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, destination)
+        current = json.loads((self.root / "template.json").read_text())["version"]
+        for path in self.root.rglob("*"):
+            if path.is_file():
+                try:
+                    text = path.read_text(encoding="utf-8")
+                except UnicodeDecodeError:
+                    continue
+                path.write_text(text.replace(current, "0.1.0"), encoding="utf-8")
         self.version = json.loads((self.root / "template.json").read_text())["version"]
         self.git("init", "-q")
         self.git("config", "user.name", "Release fixture")

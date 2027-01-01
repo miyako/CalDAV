@@ -241,7 +241,7 @@ def reject_stale_evidence(config, component=None):
 
 def verify_unsigned_zip(archive, config, unsigned_manifest):
     """An unsigned release ZIP must carry the exact tested build without evidence."""
-    prefix = config["repository"] + ".4dbase/"
+    prefix = config["repository"] + ".4dbase/Contents/"
     exe_name = prefix + "Resources/bin/Windows/" + config["cli"] + ".exe"
     evidence_name = exe_name + EVIDENCE_SUFFIX
     try:
@@ -265,7 +265,7 @@ def verify_packaged_zip(archive, config, evidence, *, unsigned_manifest=None,
                         release_caller=True):
     """Verify the packaged component ZIP carries the exact signed bytes and evidence."""
     original, signed = validate_evidence(evidence, config, release_caller=release_caller)
-    prefix = config["repository"] + ".4dbase/"
+    prefix = config["repository"] + ".4dbase/Contents/"
     exe_name = prefix + "Resources/bin/Windows/" + config["cli"] + ".exe"
     evidence_name = exe_name + EVIDENCE_SUFFIX
     try:
