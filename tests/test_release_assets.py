@@ -29,7 +29,7 @@ class ReleaseAssetsTests(unittest.TestCase):
         archive = self.fixture.package()
         self.evidence = archive.with_suffix(".acceptance.json")
         with zipfile.ZipFile(archive) as packed:
-            packaged = packed.read("example-component.4dbase/Resources/bin/Windows/"
+            packaged = packed.read("example-component.4dbase/Contents/Resources/bin/Windows/"
                                    + self.fixture.config["cli"] + ".exe")
         self.report = {
             "schema": 1, "scope": "hosted", "commit": self.revision,
@@ -59,7 +59,7 @@ class ReleaseAssetsTests(unittest.TestCase):
     def packaged_exe(self):
         archive = self.root / self.report["artifact"]["path"]
         with zipfile.ZipFile(archive) as packed:
-            return packed.read("example-component.4dbase/Resources/bin/Windows/"
+            return packed.read("example-component.4dbase/Contents/Resources/bin/Windows/"
                                + self.fixture.config["cli"] + ".exe")
 
     def save(self):
@@ -184,14 +184,14 @@ class ReleaseAssetsTests(unittest.TestCase):
             if flip_zip:
                 with zipfile.ZipFile(archive) as packed:
                     contents = {name: packed.read(name) for name in packed.namelist()}
-                contents["example-component.4dbase/Resources/bin/Windows/" + exe] = exe_bytes
+                contents["example-component.4dbase/Contents/Resources/bin/Windows/" + exe] = exe_bytes
                 with zipfile.ZipFile(archive, "w") as packed:
                     for name, data in contents.items():
                         packed.writestr(name, data)
             if tamper_evidence:
                 with zipfile.ZipFile(archive) as packed:
                     contents = {name: packed.read(name) for name in packed.namelist()}
-                key = ("example-component.4dbase/Resources/bin/Windows/" + exe
+                key = ("example-component.4dbase/Contents/Resources/bin/Windows/" + exe
                        + windows_signing.EVIDENCE_SUFFIX)
                 contents[key] = contents[key] + b" "
                 with zipfile.ZipFile(archive, "w") as packed:
@@ -260,7 +260,7 @@ class ReleaseAssetsTests(unittest.TestCase):
             "zip": {"stapled": False, "notarizedViaDMG": True, "origin": "final-mounted-accepted-DMG",
                     "sha256": self.report["artifact"]["sha256"]},
             "signedFiles": [{"path": path, "verified": True} for path in (
-                "Resources/bin/macOS/example-cli", "Libraries/lib4d-arm64.dylib")],
+                "Contents/Resources/bin/macOS/example-cli", "Contents/Libraries/lib4d-arm64.dylib")],
         }
         signing = dmg.with_name(name + "-signing.json")
         signing.write_text(json.dumps(proof))

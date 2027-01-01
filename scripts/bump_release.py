@@ -117,7 +117,8 @@ def plan(root, version, repository=None):
     if info_path.exists():
         before_info = info_path.read_text(encoding="utf-8")
         info = plistlib.loads(before_info.encode("utf-8"))
-        if info.get("CFBundleShortVersionString") != old:
+        if (info.get("CFBundleShortVersionString") != old
+                or info.get("CFBundleVersion") != old):
             raise ValueError("inconsistent component version in Info.plist")
         info["CFBundleShortVersionString"] = version
         info["CFBundleVersion"] = version
@@ -276,7 +277,7 @@ def next_version(root, mode, repository=None, *, tags=None):
     if stable(config["version"]) > value:
         raise ValueError("configured version is ahead of the next stable release; refusing a downgrade")
     version = ".".join(map(str, value))
-    if not version.startswith("21."):
+    if (Path(root) / "Info.plist").is_file() and not version.startswith("21."):
         raise ValueError("component releases must remain on major 21")
     return {"version": version, "tag": version}
 
