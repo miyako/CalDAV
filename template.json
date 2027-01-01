@@ -6,6 +6,6 @@
   "cli": "caldav",
   "language": "go",
   "feature": "Remote CalDAV calendar discovery, recurrence-aware queries and conditional iCalendar event CRUD over TLS",
-  "version": "21.0.2",
+  "version": "21.0.3",
   "feature_class": "Calendar"
 }
