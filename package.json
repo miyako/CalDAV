@@ -1,6 +1,6 @@
 {
   "name": "CalDAV",
-  "version": "21.0.1",
+  "version": "21.0.2",
   "private": true,
   "description": "Remote CalDAV calendar discovery, recurrence-aware queries and conditional iCalendar event CRUD over TLS",
   "license": "MIT",
